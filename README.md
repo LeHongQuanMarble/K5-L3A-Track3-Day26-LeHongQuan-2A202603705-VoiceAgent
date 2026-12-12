@@ -138,6 +138,8 @@ voice-agent eval                   # retrieval accuracy trên eval/questions.jso
 | LLM | `LLM_PROVIDER` (`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | `LLM_BASE_URL` dùng cho endpoint tương thích OpenAI (Groq, OpenRouter, Ollama…) |
 | STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL` | Nhận dạng giọng nói |
 | TTS | `TTS_PROVIDER` (`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Giọng đọc |
+| Retriever | `KB_RETRIEVER` (`keyword`/`claude-cli`), `KB_CLAUDE_MODEL`, `KB_CLAUDE_TIMEOUT` | `claude-cli` nhờ `claude -p` chọn mục gần nghĩa (cần Claude Code CLI, chậm hơn, xem `docs/EVALUATION.md` mục 5) |
+| Im lặng | `IDLE_TIMEOUT_SECS` (0 = tắt), `IDLE_PROMPT`, `IDLE_FAREWELL` | Im lặng N giây thì hỏi "còn câu hỏi nào không?", lần hai thì chào và kết thúc |
 | Turn-taking | `VAD_STOP_SECS`, `VAD_CONFIDENCE`, `ALLOW_INTERRUPTIONS` | Khi nào coi là nói xong, có cho ngắt lời không |
 
 Cách chỉnh từng tham số và trade-off: [`docs/02-tuning.md`](docs/02-tuning.md).
@@ -149,12 +151,15 @@ Mọi giá trị được kiểm tra khi khởi động; sai sẽ báo lỗi rõ
 src/voice_agent/
 ├── config.py      # đọc + validate .env (không import Pipecat)
 ├── knowledge.py   # parse knowledge/faq.md, tìm kiếm từ khoá có IDF, bỏ dấu tiếng Việt
-├── tools.py       # tool search_knowledge cho function calling
+├── semantic.py    # retriever theo nghĩa bằng `claude -p` (bài nâng cao A, KB_RETRIEVER=claude-cli)
+├── idle.py        # xử lý im lặng: hỏi lại rồi chào kết thúc (bài nâng cao D)
+├── latency.py     # đo latency từng lượt (bài nâng cao C)
+├── tools.py       # tool search_knowledge và get_current_time cho function calling
 ├── prompts.py     # system prompt cho voice (ngắn, không markdown, bắt buộc grounding)
 ├── services.py    # factory STT / LLM / TTS / VAD theo provider
 ├── bot.py         # pipeline Pipecat + transcript
 ├── evaluation.py  # đánh giá retrieval offline
-└── cli.py         # voice-agent check | ask | eval | run | submission-check
+└── cli.py         # voice-agent check | ask | eval | run | latency | submission-check
 knowledge/faq.md   # tài liệu — bạn thay bằng domain của mình
 eval/questions.json
 ARCHITECTURE.md    # bạn hoàn thiện
