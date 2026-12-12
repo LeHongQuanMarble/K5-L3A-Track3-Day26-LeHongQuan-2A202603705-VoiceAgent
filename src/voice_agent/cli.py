@@ -12,6 +12,7 @@ from .config import KB_RETRIEVERS, PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .latency import load_latencies, summarize
+from .providers import OPENCODE_BASE_URL, extra_headers
 from .semantic import SemanticKnowledgeBase, build_knowledge_base
 from .tools import search_knowledge
 
@@ -68,6 +69,10 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             )
             + "/models",
             {"Authorization": f"Bearer {key}"},
+        ),
+        "opencode": (
+            (cfg.llm_base_url.rstrip("/") if cfg.llm_base_url else OPENCODE_BASE_URL) + "/models",
+            {"Authorization": f"Bearer {key}", **extra_headers("opencode")},
         ),
         "anthropic": (
             "https://api.anthropic.com/v1/models",
@@ -141,6 +146,53 @@ def cmd_latency(args: argparse.Namespace) -> int:
     print(f"Số lượt: {stats['count']}")
     print(f"Trung bình: {stats['mean']:.3f}s  p50: {stats['p50']:.3f}s")
     print(f"p90: {stats['p90']:.3f}s  max: {stats['max']:.3f}s")
+    return 0
+
+
+def cmd_simulate(args: argparse.Namespace) -> int:
+    """Chạy bộ câu hỏi bằng text với Claude CLI làm LLM, ghi transcript + in tổng hợp."""
+    import time
+    from pathlib import Path
+
+    from . import simulate as sim
+    from .evaluation import load_cases
+    from .latency import summarize
+    from .transcript import LOG_DIR
+
+    cfg = _with_retriever(load_config(), args.retriever)
+    kb = build_knowledge_base(cfg)
+    if args.backend == "claude":
+        llm = sim.ClaudeCliLLM(args.model, args.timeout)
+    else:
+        llm = sim.OpenAICompatLLM(
+            args.backend, cfg.api_key(args.backend), args.model, timeout=args.timeout
+        )
+    judge_llm = sim.ClaudeCliLLM(args.judge_model, args.timeout)
+    answers = {e.question: e.answer for e in kb.entries}
+    turns, oks = [], []
+    for case in load_cases(args.path):
+        turn = sim.run_turn(kb, cfg, llm, case, args.style)
+        ok = None
+        if args.judge:
+            ref = answers.get(case.expect) if case.expect else None
+            ok = sim.judge(judge_llm, case.question, ref, turn.reply)
+        turns.append(turn)
+        oks.append(ok)
+        print(f"[{turn.latency:5.1f}s] {case.question!r} -> {turn.reply[:90]!r}", flush=True)
+    session = args.session or f"sim-{time.strftime('%Y%m%d-%H%M%S')}"
+    path = sim.write_transcript(turns, session, Path(args.log_dir) if args.log_dir else LOG_DIR)
+    inscope = [i for i, t in enumerate(turns) if t.expect is not None]
+    outscope = [i for i, t in enumerate(turns) if t.expect is None]
+    stats = summarize([t.latency for t in turns])
+    print(f"\nTranscript: {path}  (mode=text-sim, không phải giọng nói)")
+    print(f"Retrieval đúng mục: {sum(turns[i].retrieval_ok for i in inscope)}/{len(inscope)}")
+    print(f"Từ chối câu ngoài phạm vi: {sum(turns[i].refused for i in outscope)}/{len(outscope)}")
+    if args.judge:
+        ok_in = sum(bool(oks[i]) for i in inscope)
+        ok_out = sum(bool(oks[i]) for i in outscope)
+        print(f"Giám khảo Claude: trong phạm vi OK {ok_in}/{len(inscope)}, "
+              f"ngoài phạm vi OK {ok_out}/{len(outscope)}")  # fmt: skip
+    print(f"Latency TB {stats['mean']:.2f}s  p50 {stats['p50']:.2f}s  p90 {stats['p90']:.2f}s")
     return 0
 
 
@@ -247,6 +299,19 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    simp = sub.add_parser("simulate", help="Chạy bộ câu hỏi bằng text, Claude CLI làm LLM")
+    simp.add_argument("--path", default=EVAL_PATH)
+    simp.add_argument("--retriever", choices=KB_RETRIEVERS, help="ghi đè KB_RETRIEVER")
+    simp.add_argument("--backend", choices=("claude", "opencode", "openai"), default="claude")
+    simp.add_argument("--model", default="haiku", help="model (haiku cho claude, tên model khác)")
+    simp.add_argument("--style", choices=("default", "short"), default="default")
+    simp.add_argument("--judge", action="store_true", help="nhờ Claude chấm đúng/bịa")
+    simp.add_argument("--judge-model", default="sonnet")
+    simp.add_argument("--timeout", type=float, default=90.0)
+    simp.add_argument("--session", help="tên phiên, mặc định theo giờ")
+    simp.add_argument("--log-dir", help="mặc định logs/")
+    simp.set_defaults(func=cmd_simulate)
 
     lat = sub.add_parser("latency", help="Trung bình / p90 latency từ transcript JSONL")
     lat.add_argument("files", nargs="+", help="logs/transcript-*.jsonl")

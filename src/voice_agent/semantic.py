@@ -178,4 +178,8 @@ def build_knowledge_base(cfg: AgentConfig) -> KnowledgeBase:
     if cfg.kb_retriever == "claude-cli":
         ranker = ClaudeCliRanker(cfg.kb_claude_model, cfg.kb_claude_timeout, cfg.kb_top_k)
         return SemanticKnowledgeBase.from_file(cfg.knowledge_path, ranker, CACHE_PATH)
+    if cfg.kb_retriever == "embedding":
+        from .embedding import build_embedding_kb
+
+        return build_embedding_kb(cfg, PROJECT_ROOT / ".cache" / "embeddings.json")
     return KnowledgeBase.from_file(cfg.knowledge_path)

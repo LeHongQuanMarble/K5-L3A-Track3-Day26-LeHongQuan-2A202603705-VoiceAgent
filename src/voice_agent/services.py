@@ -59,6 +59,19 @@ def build_llm(cfg: AgentConfig, system_instruction: str):
             **_drop_empty(api_key=cfg.api_key("openai"), base_url=cfg.llm_base_url),
             settings=OpenAILLMService.Settings(**common),
         )
+    if cfg.llm_provider == "opencode":
+        from pipecat.services.openai.llm import OpenAILLMService
+
+        from .providers import OPENCODE_BASE_URL, extra_headers
+
+        # OpenCode Go tương thích OpenAI nhưng bắt buộc header x-opencode-session.
+        base_url = cfg.llm_base_url or OPENCODE_BASE_URL
+        return OpenAILLMService(
+            api_key=cfg.api_key("opencode"),
+            base_url=base_url,
+            default_headers=extra_headers("opencode", base_url),
+            settings=OpenAILLMService.Settings(**common),
+        )
     if cfg.llm_provider == "anthropic":
         from pipecat.services.anthropic.llm import AnthropicLLMService
 

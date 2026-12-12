@@ -29,7 +29,7 @@ def search_knowledge(kb: KnowledgeBase, cfg: AgentConfig, query: str) -> dict[st
     query = (query or "").strip()
     if not query:
         return {"found": False, "reason": "empty_query", "results": []}
-    hits = kb.search(query, top_k=cfg.kb_top_k, min_score=cfg.kb_min_score)
+    hits = kb.search(query, top_k=cfg.kb_top_k, min_score=cfg.search_min_score)
     return {
         "found": bool(hits),
         "query": query,

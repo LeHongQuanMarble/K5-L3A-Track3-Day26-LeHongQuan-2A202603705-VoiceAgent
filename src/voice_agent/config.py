@@ -12,10 +12,11 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-LLM_PROVIDERS = ("openai", "anthropic")
+LLM_PROVIDERS = ("openai", "anthropic", "opencode")
 STT_PROVIDERS = ("openai", "deepgram")
 TTS_PROVIDERS = ("openai", "cartesia")
-KB_RETRIEVERS = ("keyword", "claude-cli")
+KB_RETRIEVERS = ("keyword", "claude-cli", "embedding")
+EMBED_PROVIDERS = ("openai", "opencode")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -23,11 +24,13 @@ API_KEY_ENV = {
     "anthropic": "ANTHROPIC_API_KEY",
     "deepgram": "DEEPGRAM_API_KEY",
     "cartesia": "CARTESIA_API_KEY",
+    "opencode": "OPENCODE_API_KEY",
 }
 
 DEFAULT_MODELS = {
     ("llm", "openai"): "gpt-4.1-mini",
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
+    ("llm", "opencode"): "deepseek-v4.1-flash",
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
@@ -55,6 +58,10 @@ class AgentConfig:
     kb_retriever: str = "keyword"
     kb_claude_model: str = "haiku"
     kb_claude_timeout: float = 20.0
+    # Retriever embedding thật (bài nâng cao A). Điểm là cosine nên ngưỡng khác ngưỡng từ khoá.
+    kb_embed_provider: str = "openai"
+    kb_embed_model: str = "text-embedding-3-small"
+    kb_embed_min_score: float = 0.45
 
     # Bài nâng cao D: im lặng bao nhiêu giây thì hỏi "còn câu hỏi nào không?" (0 = tắt).
     idle_timeout_secs: float = 0.0
@@ -90,7 +97,15 @@ class AgentConfig:
         return explicit or DEFAULT_MODELS.get((kind, provider), "")
 
     def required_providers(self) -> set[str]:
-        return {self.llm_provider, self.stt_provider, self.tts_provider}
+        needed = {self.llm_provider, self.stt_provider, self.tts_provider}
+        if self.kb_retriever == "embedding":
+            needed.add(self.kb_embed_provider)
+        return needed
+
+    @property
+    def search_min_score(self) -> float:
+        """Ngưỡng "tìm thấy": điểm từ khoá và điểm cosine không cùng thang nên tách riêng."""
+        return self.kb_embed_min_score if self.kb_retriever == "embedding" else self.kb_min_score
 
     def api_key(self, provider: str) -> str:
         return self.api_keys.get(provider, "")
@@ -109,6 +124,8 @@ class AgentConfig:
         _check_range(errors, "KB_TOP_K", self.kb_top_k, 1, 20)
         _check_range(errors, "KB_MIN_SCORE", self.kb_min_score, 0.0, 1.0)
         _check_choice(errors, "KB_RETRIEVER", self.kb_retriever, KB_RETRIEVERS)
+        _check_choice(errors, "KB_EMBED_PROVIDER", self.kb_embed_provider, EMBED_PROVIDERS)
+        _check_range(errors, "KB_EMBED_MIN_SCORE", self.kb_embed_min_score, 0.0, 1.0)
         _check_range(errors, "KB_CLAUDE_TIMEOUT", self.kb_claude_timeout, 1.0, 120.0)
         _check_range(errors, "IDLE_TIMEOUT_SECS", self.idle_timeout_secs, 0.0, 600.0)
         if 0 < self.idle_timeout_secs < 3:
@@ -145,7 +162,12 @@ class AgentConfig:
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
             "interruptions": str(self.allow_interruptions),
             "retriever": self.kb_retriever
-            + (f" (model={self.kb_claude_model})" if self.kb_retriever == "claude-cli" else ""),
+            + (f" (model={self.kb_claude_model})" if self.kb_retriever == "claude-cli" else "")
+            + (
+                f" ({self.kb_embed_provider}:{self.kb_embed_model}, min={self.kb_embed_min_score})"
+                if self.kb_retriever == "embedding"
+                else ""
+            ),
             "idle": f"{self.idle_timeout_secs}s" if self.idle_timeout_secs else "tắt",
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
@@ -183,6 +205,11 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         kb_claude_model=get("KB_CLAUDE_MODEL", "haiku") or "haiku",
         kb_claude_timeout=_parse(
             errors, "KB_CLAUDE_TIMEOUT", get("KB_CLAUDE_TIMEOUT", "20"), float
+        ),
+        kb_embed_provider=get("KB_EMBED_PROVIDER", "openai").lower() or "openai",
+        kb_embed_model=get("KB_EMBED_MODEL", "text-embedding-3-small") or "text-embedding-3-small",
+        kb_embed_min_score=_parse(
+            errors, "KB_EMBED_MIN_SCORE", get("KB_EMBED_MIN_SCORE", "0.45"), float
         ),
         idle_timeout_secs=_parse(errors, "IDLE_TIMEOUT_SECS", get("IDLE_TIMEOUT_SECS", "0"), float),
         idle_prompt=get("IDLE_PROMPT", "Bạn còn câu hỏi nào không?"),

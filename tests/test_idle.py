@@ -61,4 +61,4 @@ def test_idle_config_rejects_bad_values(base_env, value):
 
 def test_retriever_config_validation(base_env):
     with pytest.raises(ConfigError, match="KB_RETRIEVER"):
-        load_config({**base_env, "KB_RETRIEVER": "embedding"}).validate()
+        load_config({**base_env, "KB_RETRIEVER": "bogus"}).validate()
