@@ -28,10 +28,10 @@ tại thay đổi từng giây nên không thể nằm trong tài liệu (xem m�
 
 | Thành phần | Provider / model | Tham số chính | Lý do chọn |
 | --- | --- | --- | --- |
-| STT | OpenAI `gpt-4o-transcribe` | `AGENT_LANGUAGE=vi` | Mặc định của `.env.example`; chưa so sánh provider khác (xem mục 4) |
+| STT | OpenAI `gpt-4o-transcribe` | `AGENT_LANGUAGE=vi`, `STT_PROMPT` = câu ngữ cảnh + danh sách thuật ngữ Git | Không có prompt, STT nghe sai thuật ngữ xen tiếng Anh ("Fetch va pou", ra cả chữ Lào/Thái); có prompt nghe đúng 20/23 câu (không prompt: 14/23) (mục 4, V2) |
 | LLM | OpenAI `gpt-4.1-mini` | `LLM_TEMPERATURE=0.3`, `LLM_MAX_TOKENS=300` | Mặc định `.env.example`; nhiệt độ thấp để bám tài liệu, 300 token đủ cho 3 câu ngắn |
 | TTS | OpenAI `gpt-realtime-2.1-mini`, giọng `marin` | `TTS_SPEED=1.0` | Mặc định `.env.example` |
-| VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.2`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Mặc định `.env.example`; cho phép ngắt lời để demo barge-in |
+| VAD / turn-taking | Silero VAD | `VAD_STOP_SECS=0.6`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | 0.2s cắt 23 câu thành 36 đoạn STT; 0.6s còn 24 đoạn, latency chỉ tăng ~0,1s (mục 4, V1) |
 | Knowledge base | `knowledge/faq.md`, 19 mục, tự soạn lại về Git/GitHub cơ bản | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Với `KB_MIN_SCORE=0.2`, 4/4 câu ngoài phạm vi trong `eval/questions.json` bị từ chối đúng (xem `docs/EVALUATION.md`) |
 
 ## 3. Grounding và an toàn
@@ -47,6 +47,44 @@ tại thay đổi từng giây nên không thể nằm trong tài liệu (xem m�
   ghi audio và không ghi API key. `logs/*` nằm trong `.gitignore`.
 
 ## 4. Thí nghiệm tuning
+
+### 4a. Đo bằng giọng nói qua WebRTC (12/12/2026)
+
+**Cách đo.** Bot chạy thật bằng `voice-agent run` (Silero VAD → STT `gpt-4o-transcribe` → LLM
+`gpt-4.1-mini` + tool → TTS `gpt-realtime-2.1-mini`), client là trang `/client` mở trong Chromium
+(Playwright). **Người hỏi không phải người thật**: mỗi câu của `eval/questions.json` được đọc
+bằng OpenAI TTS (`scripts/make_voice_clips.py`) rồi phát vào micro giả của trình duyệt
+(`scripts/voice_drive.py`), câu sau chỉ phát khi bot nói xong. Latency là số của observer bài
+nâng cao C (từ `UserStoppedSpeaking` đến `BotStartedSpeaking`, gồm STT + LLM + tool + TTS byte đầu),
+in bằng `voice-agent latency logs/transcript-voice-<tag>.jsonl`. Mỗi cấu hình chạy một lần.
+
+| # | Thay đổi | Số câu | Latency TB (s) | p90 (s) | Số đoạn STT / số câu | Bị cắt lời ngoài ý muốn | STT nghe đúng ý | Trả lời đúng / từ chối đúng |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| V0 | Mặc định `.env.example` cũ: `VAD_STOP_SECS=0.2`, không `STT_PROMPT` (tag `base`) | 23 | 2.67 | 3.45 | 36 / 23 | 0 | 13/23 | 16/23 |
+| V1 | `VAD_STOP_SECS=0.6` (tag `vad06`) | 23 | 2.76 | 3.39 | 24 / 23 | 0 | 14/23 | không chấm (STT sai quá nhiều) |
+| V2 | V1 + `STT_PROMPT` thuật ngữ Git (tag `vad06p`) | 23 | 3.00 | 3.56 | 24 / 23 | 0 | 20/23 | 21/23 (+1 câu hỏi lại, không bịa) |
+| V3 | V2 + `LLM_MODEL=gpt-4.1-nano` (tag `nano`) | 8 | — | — | 8 / 8 | 0 | 8/8 | 0/8: API trả 404, model đã bị OpenAI ngừng hỗ trợ, bot im lặng |
+
+"STT nghe đúng ý" và cột cuối do Claude Code đọc transcript và đối chiếu `knowledge/faq.md`, không
+phải người chấm. "Bị cắt lời ngoài ý muốn" = lượt bot có `interrupted=true` mà script không chủ ý
+chen ngang. V0 và V1 có nhiều câu STT ra chữ vô nghĩa (vd. "Fetch. Va pou.", "ແຊມ ລະສືກາດກອມມິດ"
+thay cho "xem lịch sử các commit"); bot khi đó hỏi lại hoặc từ chối chứ không bịa.
+
+**Kết luận (giọng nói).** Chọn **V2**: `VAD_STOP_SECS=0.6` + `STT_PROMPT`. Lý do: với 0.2s VAD cắt
+một câu thành nhiều mảnh (36 đoạn cho 23 câu), mỗi mảnh được STT nhận dạng riêng nên mất ngữ cảnh;
+0.6s gần như một đoạn một câu mà latency chỉ tăng ~0,1s. `STT_PROMPT` là thay đổi lớn nhất: STT đúng
+từ 14/23 lên 20/23. Đổi lại latency TB tăng ~0,24s so với V1 (prompt dài hơn, và nhiều câu được
+hiểu đúng nên bot gọi tool rồi trả lời dài hơn thay vì hỏi lại ngắn). Trade-off của VAD 0.6s: người
+dùng phải im 0,6s bot mới trả lời; chưa có lần nào bot cắt lời người hỏi ở cả hai mức.
+
+**Giới hạn cần đọc kèm.** (1) Giọng hỏi là TTS, không phải người; clip được lọc bằng cách cho
+chính `gpt-4o-transcribe` nghe lại và sinh lại tới khi khớp (q03 vẫn không khớp sau 16 lần), nên
+số "STT nghe đúng" thiên vị có lợi cho STT và không phải độ chính xác STT với người thật. Lần chạy
+đầu với clip chưa lọc (`logs/transcript-voice-c0.jsonl`, latency TB 2.59s) STT sai rất nhiều, chủ
+yếu do giọng TTS đọc tiếng Việt lơ lớ; không đưa vào bảng so sánh. (2) `STT_PROMPT` liệt kê thuật
+ngữ có trong bộ câu hỏi, nên V2 có lợi thế trên chính bộ này. (3) n=23, một lần chạy mỗi cấu hình.
+
+### 4b. Mô phỏng chữ (trước khi có key, giữ để tham khảo)
 
 Đo latency = từ lúc ngừng nói đến lúc nghe tiếng đầu tiên của bot (bấm giờ hoặc đọc TTFB
 trong log). Mỗi cấu hình hỏi cùng ≥ 5 câu.
@@ -81,7 +119,7 @@ không cải thiện grounding trên bộ câu này; `claude-cli` còn thêm ~5s
 khảo là Claude chấm câu trả lời của chính các model Claude (cấu hình 0–3) lẫn của DeepSeek (4–5),
 nên chênh 23/23 so với 20–22/23 có thể một phần do khác phong cách chứ chưa chắc DeepSeek bám tài
 liệu hơn. Trade-off: câu 1 câu ngắn bớt thông tin hữu ích với người hỏi. Cấu hình giọng nói
-(VAD, TTS, STT) **chưa được tinh chỉnh hay đo**; mục 2 vẫn là mặc định của `.env.example`.
+(VAD, STT) được đo bằng giọng nói ở mục 4a; TTS giữ mặc định.
 
 ## 5. Failure policy
 

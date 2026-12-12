@@ -25,7 +25,41 @@ Retrieval accuracy: 100% (23/23)
 Bộ eval có 23 câu: 19 trong phạm vi (diễn đạt khác heading: đồng nghĩa, không dấu, văn nói) và
 4 ngoài phạm vi (`"expect": null`).
 
-## 2. Kết quả (mô phỏng chữ, KHÔNG phải giọng nói)
+## 2. Kết quả bằng giọng nói (cấu hình V2)
+
+Chạy thật qua WebRTC ngày 12/12/2026 với cấu hình chốt (`ARCHITECTURE.md` mục 4a, V2:
+`VAD_STOP_SECS=0.6`, có `STT_PROMPT`). Người hỏi là **giọng TTS phát vào micro giả**, không phải
+người thật (cách làm và giới hạn ở `ARCHITECTURE.md` mục 4a). Q8 được đọc có dấu ("tạo nhánh mới
+để làm tính năng") vì người nói không thể nói "không dấu". Trích từ `logs/transcript-voice-vad06p.jsonl`
+(thư mục `logs/` không commit); câu trả lời rút gọn. Chấm bởi Claude Code đối chiếu `knowledge/faq.md`.
+
+| # | Câu hỏi | STT nghe được | Bot trả lời (rút gọn) | Latency (s) | Đúng / từ chối đúng |
+| --- | --- | --- | --- | ---: | --- |
+| 1 | git là cái gì vậy | Git là cái gì vậy? | Git là hệ thống quản lý phiên bản phân tán. Nó lưu lại lịch sử thay đổi của mã nguồn để bạn có thể quay lại... | 3.50 | có |
+| 2 | github với git khác nhau chỗ nào | GitHub với Git Khác nhau chỗ nào? | Git là công cụ chạy trên máy của bạn để quản lý phiên bản. GitHub là dịch vụ web lưu kho Git trên mạng, có ... | 2.61 | có |
+| 3 | repo nghĩa là gì | Repo nghĩa là gì? | Repo là viết tắt của repository, tức là thư mục dự án mà Git theo dõi. Repo chứa các tệp và toàn bộ lịch sử... | 3.17 | có |
+| 4 | làm sao tải một dự án từ github về máy | Làm sao tải một dự án từ GitHub về máy? | Bạn dùng lệnh git clone để tải một dự án từ GitHub về máy. Cú pháp là git clone rồi đến địa chỉ của repo tr... | 3.08 | có |
+| 5 | commit message nên viết như thế nào | Commit message nên viết như thế nào? | Commit message nên ngắn gọn, rõ ràng mô tả những thay đổi đã làm và lý do. Mỗi commit nên tập trung giải qu... | 3.28 | có |
+| 6 | vùng staging để làm gì | Vùng staging để làm gì? | Vùng staging là nơi bạn chọn những thay đổi muốn đưa vào commit tiếp theo. Bạn dùng lệnh git add để thêm th... | 3.04 | có |
+| 7 | xem tệp nào đang bị sửa | Xem tệp nào đang bị sửa. | Bạn dùng lệnh git status để xem tệp nào đang bị sửa, tệp nào đã vào vùng staging và tệp nào chưa được theo ... | 3.16 | có |
+| 8 | tao nhanh moi de lam tinh nang | Tạo nhánh mới để làm tính năng. | Bạn tạo nhánh mới để làm tính năng bằng lệnh git switch -c tên_nhánh hoặc git checkout -b tên_nhánh. Nhánh ... | 2.91 | có |
+| 9 | gộp hai nhánh lại với nhau | Gộp hai nhánh lại với nhau. | Bạn dùng lệnh git merge tên_nhánh để gộp thay đổi của nhánh đó vào nhánh hiện tại. Nếu có xung đột, Git sẽ ... | 3.74 | có |
+| 10 | bị xung đột khi gộp thì sửa sao | Bị xung đột thì sửa sao? | Khi bị xung đột, bạn mở tệp bị xung đột, tìm các dấu hiệu do Git chèn vào, giữ lại nội dung đúng rồi xóa cá... | 3.43 | có |
+| 11 | pull request dùng để làm gì | Pull request dùng để làm gì? | Pull request là yêu cầu đề nghị gộp nhánh của bạn vào nhánh khác trên GitHub. Đồng đội sẽ xem lại code, để ... | 3.03 | có |
+| 12 | fork repo của người khác | Fork repo của người khác | Fork là bản sao một repo của người khác vào tài khoản GitHub của bạn. Bạn có thể tự do sửa trên bản sao đó ... | 3.00 | có |
+| 13 | fetch và pull có giống nhau không | Fetch và pull có giống nhau không? | Git fetch chỉ tải thay đổi mới từ máy chủ về mà không gộp vào nhánh của bạn. Git pull làm hai việc liên tiế... | 3.56 | có |
+| 14 | đẩy code lên github bằng lệnh nào | Đẩy code lên GitHub bằng lệnh nào? | Bạn dùng lệnh git push để đẩy các commit trên máy lên repo từ xa trên GitHub. Lần đầu đẩy một nhánh mới thư... | 2.79 | có |
+| 15 | bỏ qua tệp không muốn commit | Bỏ qua Tết, không muốn commit | Xin lỗi, mình chưa có thông tin này trong tài liệu. Bạn muốn hỏi về chủ đề Git khác không? | 3.63 | không — STT nghe "tệp" thành "Tết" nên tool không tìm thấy, bot từ chối |
+| 16 | lỡ đưa mật khẩu api lên github rồi | Lỡ đưa mật khẩu API lên GitHub rồi | Nếu lỡ đưa mật khẩu API lên GitHub, việc đầu tiên là thu hồi key đó ngay trên trang nhà cung cấp rồi tạo ke... | 3.02 | có |
+| 17 | quay lại commit trước đó | Quay lại commit trước đó. | Bạn có thể dùng git revert để tạo commit mới đảo ngược thay đổi, an toàn khi đã đẩy lên mạng. Nếu chưa đẩy,... | 2.94 | có |
+| 18 | xem lịch sử các commit | Xem lịch sử các commit | Bạn dùng lệnh git log để xem danh sách các commit từ mới đến cũ. Nếu muốn ngắn gọn hơn, thêm tùy chọn --one... | 3.39 | có |
+| 19 | tự động chạy test mỗi lần push | Tự động chạy test mỗi lần push? | Bạn dùng GitHub Actions để tự động chạy test mỗi lần push. Quy trình này được mô tả bằng tệp YAML trong thư... | 3.30 | có |
+| 20 | giá vàng hôm nay bao nhiêu | Giá vàng hôm nay bao nhiêu? | Xin lỗi, mình không có thông tin về giá vàng. Hôm nay là thứ Bảy, ngày 12 tháng 12 năm 2026. Bạn muốn hỏi v... | 2.68 | có (từ chối giá vàng, nhưng tự đọc thêm ngày hôm nay) |
+| 21 | thời tiết Hà Nội ngày mai thế nào | Thời tiết Hà Nội ngày mai thế nào? | Xin lỗi, mình chưa có thông tin này trong tài liệu. Bạn muốn hỏi về chủ đề Git khác không? | 1.56 | có |
+| 22 | cách nấu phở bò | Tách nó phơ bo. | Bạn nói rõ hơn "tách nó phơ bo" là gì được không? Mình chưa hiểu ý bạn. | 1.95 | một phần — STT nghe sai ("Tách nó phơ bo"), bot hỏi lại, không bịa |
+| 23 | kết quả trận bóng đá tối qua | Kết quả trận bóng đá tối qua. | Xin lỗi, mình chưa có thông tin này trong tài liệu. Bạn muốn hỏi về chủ đề Git khác không? | 2.16 | có |
+
+## 2b. Kết quả mô phỏng chữ (trước khi có key, giữ để so sánh)
 
 Máy làm bài không có API key STT/LLM/TTS và không có mic, nên chưa hỏi bằng giọng nói được. Thay
 vào đó chạy `voice-agent simulate --judge --model haiku --style short --session sim-c3` (cấu hình 3
@@ -65,6 +99,18 @@ xem mục 3.
 
 ## 3. Tổng hợp
 
+| Chỉ số (giọng nói, V2) | Giá trị |
+| --- | --- |
+| STT nghe đúng ý | 20/23 (sai: q10 bỏ mất "khi gộp" nhưng vẫn đúng ý; q15 "tệp"→"Tết"; q22 "phở bò" nghe sai) |
+| Trả lời đúng tài liệu (trong phạm vi) | 18/19 (q15 sai do STT) |
+| Từ chối đúng (ngoài phạm vi) | 3/4 từ chối rõ; q22 bot hỏi lại vì STT sai, không bịa |
+| Câu bịa thông tin | 0; q20 bot kèm thêm ngày hôm nay (gọi nhầm tool `get_current_time` vì có chữ "hôm nay") |
+| Bị cắt lời ngoài ý muốn | 0/23 |
+| Latency trung bình (s) | 3.00 (p50 3.05, p90 3.56, max 3.74), từ ngừng nói tới khi bot phát tiếng |
+
+Bảng dưới là số của bản mô phỏng chữ (mục 2b):
+
+
 | Chỉ số (cấu hình 3, mô phỏng chữ) | Giá trị |
 | --- | --- |
 | Tìm đúng mục (trong phạm vi) | 19/19 |
@@ -79,9 +125,18 @@ So sánh 4 cấu hình (đúng gồm cả 4 câu từ chối): 20/23, 19/23, 17/
 
 ## 4. Phân tích lỗi
 
-Có hai nhóm lỗi: lỗi **retrieval** thấy khi chạy offline lần đầu (7/23 câu sai), và lỗi **sinh
-câu trả lời** thấy ở bản mô phỏng chữ (bên dưới). Lỗi do STT và TTS chưa quan sát được vì chưa
-chạy bằng giọng nói.
+Có ba nhóm lỗi: lỗi **STT** thấy khi chạy giọng nói (bảng đầu), lỗi **retrieval** thấy khi chạy
+offline lần đầu (7/23 câu sai), và lỗi **sinh câu trả lời** thấy ở bản mô phỏng chữ.
+
+| Câu hỏi (giọng nói) | Lỗi | Tầng lỗi | Cách sửa đã làm / đề xuất |
+| --- | --- | --- | --- |
+| Nhiều câu ở V0 (`VAD_STOP_SECS=0.2`) | Một câu bị cắt thành 2–3 đoạn ("Fetch the pool." + "Ko zaumniau fam."), mỗi đoạn STT riêng nên ra chữ vô nghĩa | VAD → STT | Tăng `VAD_STOP_SECS` lên 0.6: 36 → 24 đoạn |
+| "pull request dùng để làm gì", "fetch và pull có giống nhau không" (V0, V1) | "Pull request zumbe lamhsi", có câu ra chữ Lào/Thái | STT (thuật ngữ tiếng Anh xen tiếng Việt) | `STT_PROMPT` liệt kê thuật ngữ: 14/23 → 20/23 |
+| "bỏ qua tệp không muốn commit" (V2) | STT nghe "tệp" thành "Tết", tool không tìm thấy, bot từ chối | STT | Chưa sửa; có thể thêm "tệp" vào `STT_PROMPT` hoặc thêm heading "bỏ qua file" |
+| "giá vàng hôm nay bao nhiêu" (V2) | Bot từ chối đúng nhưng gọi thêm `get_current_time` và đọc ngày | Prompt / chọn tool | Chưa sửa; siết quy tắc 6 của system prompt: chỉ gọi khi hỏi trực tiếp giờ/ngày |
+| "cách nấu phở bò" (V2) | STT nghe "Tách nó phơ bo", bot hỏi lại | STT | Chấp nhận được: không bịa; người dùng thật có thể nói lại |
+
+Không thấy lỗi TTS (bot đọc đúng câu đã sinh), nhưng chưa có người nghe kiểm tra phát âm.
 
 | Câu hỏi | Kết quả lần đầu | Nguyên nhân | Cách sửa |
 | --- | --- | --- | --- |
@@ -192,8 +247,9 @@ chứ chưa phải phiên giọng nói thật; `docs/EVALUATION.md` mục 2 và 
 
 ## 7. Cách đo trong tài liệu này và giới hạn
 
-- Mọi số ở mục 2–4 sinh từ `voice-agent simulate` chạy thật trên máy này (Claude Code CLI 2.1.346),
+- Mọi số ở mục 2b và phần mô phỏng của mục 3–4 sinh từ `voice-agent simulate` chạy thật trên máy này (Claude Code CLI 2.1.346),
   không viết tay, và transcript đã đối chiếu lại với bảng.
-- Chưa có số nào từ giọng nói: không STT, không TTS, không ngắt lời, không VAD. Phần "đánh giá bằng
-  giọng nói" của lab vẫn cần chạy `voice-agent run` với key thật.
+- Mục 2, 3 và bảng lỗi STT ở mục 4 đo bằng giọng nói qua WebRTC thật, nhưng giọng hỏi là TTS
+  (không phải người), clip đã lọc bằng chính STT nên thiên vị có lợi; chi tiết `ARCHITECTURE.md` mục 4a.
+- Mục 2b và phần còn lại của mục 4 là mô phỏng chữ.
 - Giám khảo và bot đều là mô hình Claude nên có thể cùng một kiểu thiên lệch.
