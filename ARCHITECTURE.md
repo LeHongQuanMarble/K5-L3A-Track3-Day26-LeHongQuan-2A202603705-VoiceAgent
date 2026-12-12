@@ -146,13 +146,16 @@ liệu hơn. Trade-off: câu 1 câu ngắn bớt thông tin hữu ích với ng�
 Logic thuần Python nhận đồng hồ giả để test (`tests/test_time_tool.py`, gồm ca qua ngày mới do
 lệch UTC+7). Trước khi có tool, `voice-agent ask "bây giờ là mấy giờ"` và
 `"hôm nay là thứ mấy"` đều trả `found=false` (bot phải từ chối). Sau khi có tool, handler trả
-giờ, thứ, ngày theo GMT+7. Chưa có transcript giọng nói chứng minh LLM chọn đúng tool.
+giờ, thứ, ngày theo GMT+7. Trong phiên giọng nói V2 (mục 4a) LLM có gọi tool này thật, nhưng gọi
+nhầm cho câu "giá vàng hôm nay bao nhiêu" (vì có chữ "hôm nay"): bot vẫn từ chối giá vàng rồi đọc
+thêm ngày. Chưa có lượt giọng nói hỏi trực tiếp "bây giờ là mấy giờ".
 
 **C. Đo latency tự động** (`latency.py`, `voice-agent latency`). Observer Pipecat bắt
 `UserStoppedSpeakingFrame` → `BotStartedSpeakingFrame` và ghi dòng `role=latency` vào transcript
 JSONL; lệnh `voice-agent latency logs/transcript-*.jsonl` in số lượt, trung bình, p50, p90, max.
-Logic ghép cặp và percentile được test bằng đồng hồ giả (`tests/test_latency.py`). Chưa chạy
-trên phiên giọng nói thật nên chưa có số liệu latency.
+Logic ghép cặp và percentile được test bằng đồng hồ giả (`tests/test_latency.py`). Đã chạy
+trên phiên giọng nói thật (12/12/2026): mọi số latency ở mục 4a (V0 2.67s, V1 2.76s, V2 3.00s
+trung bình) và `docs/EVALUATION.md` mục 2–3 do observer này ghi, đọc bằng `voice-agent latency`.
 
 **A. Retrieval theo nghĩa bằng Claude Code CLI** (`semantic.py`, `KB_RETRIEVER=claude-cli`).
 Claude không có API embedding và máy làm bài không có OpenAI key, nên thay vì tính vector,
