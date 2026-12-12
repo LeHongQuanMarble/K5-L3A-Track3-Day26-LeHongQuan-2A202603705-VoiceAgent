@@ -11,7 +11,9 @@
 Dài 1–2 phút, có đủ: một câu trả lời đúng, một câu ngoài phạm vi bị từ chối, một lần ngắt lời bot.
 Đặt quyền *Bất kỳ ai có đường liên kết đều xem được*.
 
-Link video: <dán link Google Drive vào đây>
+Link video: https://drive.google.com/file/d/1x2dRjePgeMaTg8G34h1DIJLaxZF-amQn/view?usp=sharing
+
+Video 70 giây, quay màn hình trang `/client` trong phiên WebRTC thật với cấu hình chốt (V2). Có đủ: trả lời đúng (tải dự án → `git clone`), từ chối (thời tiết Hà Nội), ngắt lời (bot đang giải thích pull request thì bị chen ngang, transcript ghi `interrupted=true`). Giọng người hỏi là giọng TTS, không phải giọng người nộp (xem khai báo AI bên dưới).
 
 ## Khai báo sử dụng AI
 
