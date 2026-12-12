@@ -1,0 +1,90 @@
+[
+  {
+    "question": "hệ thống quản lý phiên bản mã nguồn nghĩa là sao",
+    "expect": "Git là gì, nghĩa là cái gì vậy?"
+  },
+  {
+    "question": "trang web lưu trữ code online với trang git khác nhau chỗ nào",
+    "expect": "GitHub khác Git như thế nào, khác nhau chỗ nào?"
+  },
+  {
+    "question": "kho chứa toàn bộ mã nguồn của dự án gọi là gì",
+    "expect": "Repository là gì, repo nghĩa là gì?"
+  },
+  {
+    "question": "copy cả dự án trên mạng xuống máy tính của mình",
+    "expect": "Lệnh git clone dùng để làm gì, tải dự án từ GitHub về máy?"
+  },
+  {
+    "question": "lưu lại một mốc thay đổi kèm lời nhắn thì nên ghi thông điệp ra sao",
+    "expect": "Commit là gì và viết thế nào cho tốt?"
+  },
+  {
+    "question": "khu vực tập kết các tệp trước khi lưu mốc là gì",
+    "expect": "Staging area là gì?"
+  },
+  {
+    "question": "kiểm tra file nào mình đã sửa chưa lưu",
+    "expect": "Làm sao xem trạng thái các tệp đang thay đổi?"
+  },
+  {
+    "question": "tách một dòng phát triển riêng để làm tính năng mới",
+    "expect": "Branch là gì và tạo nhánh mới thế nào?"
+  },
+  {
+    "question": "hai dòng phát triển hợp nhất làm một",
+    "expect": "Merge là gì, gộp hai nhánh lại với nhau thế nào?"
+  },
+  {
+    "question": "hai người sửa cùng một dòng code thì bị báo đụng độ, giải quyết sao",
+    "expect": "Xử lý xung đột merge như thế nào?"
+  },
+  {
+    "question": "đề nghị chủ dự án xem xét rồi nhận phần code của mình",
+    "expect": "Pull request là gì?"
+  },
+  {
+    "question": "tạo bản sao dự án của người khác về tài khoản của mình",
+    "expect": "Fork là gì?"
+  },
+  {
+    "question": "tải thay đổi mới từ máy chủ về mà không tự động trộn vào",
+    "expect": "Git fetch và git pull có gì khác nhau, có giống nhau không?"
+  },
+  {
+    "question": "gửi các mốc đã lưu lên máy chủ",
+    "expect": "Lệnh git push làm gì, đẩy code lên GitHub thế nào?"
+  },
+  {
+    "question": "danh sách tệp mà git nên làm ngơ, không theo dõi",
+    "expect": "Tệp gitignore dùng để làm gì?"
+  },
+  {
+    "question": "vô tình để lộ mật khẩu bí mật trong mã đã đăng công khai",
+    "expect": "Lỡ commit API key lên GitHub thì phải làm gì?"
+  },
+  {
+    "question": "lỡ sửa hỏng, muốn trở về phiên bản trước",
+    "expect": "Làm sao hoàn tác commit, quay lại commit trước đó?"
+  },
+  {
+    "question": "xem ai đã sửa gì vào lúc nào",
+    "expect": "Làm sao xem lịch sử commit?"
+  },
+  {
+    "question": "tự động chạy kiểm thử mỗi khi có code mới đẩy lên",
+    "expect": "GitHub Actions là gì?"
+  },
+  {
+    "question": "giá bitcoin hôm nay là bao nhiêu",
+    "expect": null
+  },
+  {
+    "question": "công thức nấu phở bò",
+    "expect": null
+  },
+  {
+    "question": "thủ đô nước Pháp là gì",
+    "expect": null
+  }
+]

@@ -1,4 +1,4 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
@@ -8,9 +8,11 @@ import re
 import subprocess
 import sys
 
-from .config import PROJECT_ROOT, ConfigError, load_config
+from .config import KB_RETRIEVERS, PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import load_latencies, summarize
+from .semantic import SemanticKnowledgeBase, build_knowledge_base
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
@@ -91,9 +93,18 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
     return False, f"HTTP {status}"
 
 
+def _with_retriever(cfg, retriever: str | None):
+    """``--retriever`` ghi đè ``KB_RETRIEVER`` trong .env."""
+    if not retriever:
+        return cfg
+    from dataclasses import replace
+
+    return replace(cfg, kb_retriever=retriever)
+
+
 def cmd_ask(args: argparse.Namespace) -> int:
-    cfg = load_config()
-    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    cfg = _with_retriever(load_config(), args.retriever)
+    kb = build_knowledge_base(cfg)
     result = search_knowledge(kb, cfg, " ".join(args.question))
     if not result["found"]:
         print("found=false → agent sẽ trả lời: chưa có thông tin trong tài liệu.")
@@ -104,8 +115,8 @@ def cmd_ask(args: argparse.Namespace) -> int:
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
-    cfg = load_config()
-    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+    cfg = _with_retriever(load_config(), args.retriever)
+    kb = build_knowledge_base(cfg)
     results = run_eval(kb, cfg, load_cases(args.path))
     for r in results:
         mark = "✓" if r.passed else "✗"
@@ -113,8 +124,24 @@ def cmd_eval(args: argparse.Namespace) -> int:
         if not r.passed:
             print(f"    got   ={r.got!r}")
     acc = accuracy(results)
+    if isinstance(kb, SemanticKnowledgeBase) and kb.fallbacks:
+        print(f"\n⚠ {kb.fallbacks} câu phải rơi về tìm kiếm từ khoá vì `claude` CLI lỗi/quá giờ.")
     print(f"\nRetrieval accuracy: {acc:.0%} ({sum(r.passed for r in results)}/{len(results)})")
     return 0 if acc >= MIN_EVAL_ACCURACY else 1
+
+
+def cmd_latency(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    values = load_latencies([Path(p) for p in args.files])
+    if not values:
+        print("Chưa có dòng latency nào trong các file này (cần chạy bản bot đã gắn observer).")
+        return 1
+    stats = summarize(values)
+    print(f"Số lượt: {stats['count']}")
+    print(f"Trung bình: {stats['mean']:.3f}s  p50: {stats['p50']:.3f}s")
+    print(f"p90: {stats['p90']:.3f}s  max: {stats['max']:.3f}s")
+    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -208,16 +235,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     ask = sub.add_parser("ask", help="Thử tool search_knowledge bằng text (offline)")
     ask.add_argument("question", nargs="+")
+    ask.add_argument("--retriever", choices=KB_RETRIEVERS, help="ghi đè KB_RETRIEVER")
     ask.set_defaults(func=cmd_ask)
 
     ev = sub.add_parser("eval", help="Đo retrieval accuracy trên eval/questions.json (offline)")
     ev.add_argument("--path", default=EVAL_PATH)
+    ev.add_argument("--retriever", choices=KB_RETRIEVERS, help="ghi đè KB_RETRIEVER")
     ev.set_defaults(func=cmd_eval)
 
     run = sub.add_parser("run", help="Chạy voice agent, mở http://localhost:7860/client")
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    lat = sub.add_parser("latency", help="Trung bình / p90 latency từ transcript JSONL")
+    lat.add_argument("files", nargs="+", help="logs/transcript-*.jsonl")
+    lat.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

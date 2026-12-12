@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 LLM_PROVIDERS = ("openai", "anthropic")
 STT_PROVIDERS = ("openai", "deepgram")
 TTS_PROVIDERS = ("openai", "cartesia")
+KB_RETRIEVERS = ("keyword", "claude-cli")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -50,6 +51,15 @@ class AgentConfig:
     knowledge_path: Path = PROJECT_ROOT / "knowledge" / "faq.md"
     kb_top_k: int = 3
     kb_min_score: float = 0.2
+    # keyword: so khớp từ khoá (mặc định, offline). claude-cli: nhờ `claude -p` chọn mục gần nghĩa.
+    kb_retriever: str = "keyword"
+    kb_claude_model: str = "haiku"
+    kb_claude_timeout: float = 20.0
+
+    # Bài nâng cao D: im lặng bao nhiêu giây thì hỏi "còn câu hỏi nào không?" (0 = tắt).
+    idle_timeout_secs: float = 0.0
+    idle_prompt: str = "Bạn còn câu hỏi nào không?"
+    idle_farewell: str = "Mình xin phép kết thúc cuộc trò chuyện ở đây. Chào bạn, hẹn gặp lại!"
 
     llm_provider: str = "openai"
     llm_model: str = ""
@@ -98,6 +108,13 @@ class AgentConfig:
         _check_range(errors, "VAD_CONFIDENCE", self.vad_confidence, 0.0, 1.0)
         _check_range(errors, "KB_TOP_K", self.kb_top_k, 1, 20)
         _check_range(errors, "KB_MIN_SCORE", self.kb_min_score, 0.0, 1.0)
+        _check_choice(errors, "KB_RETRIEVER", self.kb_retriever, KB_RETRIEVERS)
+        _check_range(errors, "KB_CLAUDE_TIMEOUT", self.kb_claude_timeout, 1.0, 120.0)
+        _check_range(errors, "IDLE_TIMEOUT_SECS", self.idle_timeout_secs, 0.0, 600.0)
+        if 0 < self.idle_timeout_secs < 3:
+            errors.append(
+                "IDLE_TIMEOUT_SECS nên là 0 (tắt) hoặc ≥ 3 giây, ngắn hơn sẽ ngắt người đang nghĩ"
+            )
 
         if not self.agent_name.strip():
             errors.append("AGENT_NAME không được để trống")
@@ -127,6 +144,9 @@ class AgentConfig:
             f"voice={self.tts_voice} speed={self.tts_speed}",
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
             "interruptions": str(self.allow_interruptions),
+            "retriever": self.kb_retriever
+            + (f" (model={self.kb_claude_model})" if self.kb_retriever == "claude-cli" else ""),
+            "idle": f"{self.idle_timeout_secs}s" if self.idle_timeout_secs else "tắt",
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
@@ -159,6 +179,16 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         knowledge_path=knowledge,
         kb_top_k=_parse(errors, "KB_TOP_K", get("KB_TOP_K", "3"), int),
         kb_min_score=_parse(errors, "KB_MIN_SCORE", get("KB_MIN_SCORE", "0.2"), float),
+        kb_retriever=get("KB_RETRIEVER", "keyword").lower() or "keyword",
+        kb_claude_model=get("KB_CLAUDE_MODEL", "haiku") or "haiku",
+        kb_claude_timeout=_parse(
+            errors, "KB_CLAUDE_TIMEOUT", get("KB_CLAUDE_TIMEOUT", "20"), float
+        ),
+        idle_timeout_secs=_parse(errors, "IDLE_TIMEOUT_SECS", get("IDLE_TIMEOUT_SECS", "0"), float),
+        idle_prompt=get("IDLE_PROMPT", "Bạn còn câu hỏi nào không?"),
+        idle_farewell=get(
+            "IDLE_FAREWELL", "Mình xin phép kết thúc cuộc trò chuyện ở đây. Chào bạn, hẹn gặp lại!"
+        ),
         llm_provider=get("LLM_PROVIDER", "openai").lower() or "openai",
         llm_model=get("LLM_MODEL"),
         llm_base_url=get("LLM_BASE_URL"),
