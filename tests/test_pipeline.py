@@ -51,6 +51,18 @@ def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
     assert build_vad(cfg) is not None
 
 
+def test_stt_prompt_passed_to_openai(base_env):
+    cfg = load_config({**base_env, "STT_PROMPT": "Git, GitHub, commit, pull request"})
+    assert build_stt(cfg)._settings.prompt == "Git, GitHub, commit, pull request"
+    assert "+prompt" in cfg.summary()["stt"]
+
+
+def test_stt_prompt_empty_by_default(base_env):
+    cfg = load_config(base_env)
+    assert not build_stt(cfg)._settings.prompt
+    assert "+prompt" not in cfg.summary()["stt"]
+
+
 def test_openai_compatible_base_url(base_env):
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")
